@@ -2,4 +2,10 @@
     reverse_proxy 51.79.109.64:25626 {
         header_up Host 51.79.109.64:25626
     }
+
+    reverse_proxy @websockets 51.79.109.64:25626 {
+        header_up Host 51.79.109.64:25626
+    }
+
+    respond "Cosmic Mc Proxy Online" 200
 }
