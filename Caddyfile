@@ -1,5 +1,5 @@
 :{$PORT:8080} {
-    reverse_proxy cosmicmc.mc.pebble.host:8091 {
-        header_up Host cosmicmc.my.pebble.host:8091
+    reverse_proxy 51.79.109.64:8091 {
+        header_up Host 51.79.109.64:8091
     }
 }
