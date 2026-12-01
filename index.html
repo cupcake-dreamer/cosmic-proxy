@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cosmic MC — Server Proxy & Arcade</title>
+  <style>
+    body {
+      margin: 0;
+      background: #0b0d17;
+      color: #fff;
+      font-family: system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      text-align: center;
+      padding: 16px;
+    }
+    h1 { margin: 0 0 6px; color: #a78bfa; }
+    p { margin: 4px 0 12px; color: #cbd5e1; max-width: 480px; }
+    .ip-box {
+      background: #1e293b;
+      border: 1px solid #475569;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-family: monospace;
+      font-size: 15px;
+      margin-bottom: 14px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    button {
+      background: #7c3aed;
+      color: white;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:hover { background: #6d28d9; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tab-btn { background: #1e293b; border: 1px solid #334155; }
+    .tab-btn.active { background: #7c3aed; border-color: #a78bfa; }
+    canvas {
+      background: #0f172a;
+      border: 2px solid #334155;
+      border-radius: 10px;
+      display: block;
+    }
+    .hint { font-size: 13px; color: #94a3b8; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <h1>🚀 Cosmic MC</h1>
+  <p>Paste this IP into your Eaglercraft client to join the server:</p>
+  <div class="ip-box">
+    <span id="ip"></span>
+    <button onclick="copyIP()">Copy IP</button>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" id="btn-dodge" onclick="setGame('dodge')">☄️ Meteor Dodge</button>
+    <button class="tab-btn" id="btn-snake" onclick="setGame('snake')">🐍 Cosmic Snake</button>
+    <button class="tab-btn" id="btn-flappy" onclick="setGame('flappy')">🛸 UFO Flappy</button>
+  </div>
+
+  <canvas id="game" width="360" height="280"></canvas>
+  <div class="hint" id="hint">Move: <b>A / D</b> or <b>Arrows</b> • Restart: <b>Space</b></div>
+
+  <script>
+    const wssUrl = "wss://" + window.location.host;
+    document.getElementById("ip").textContent = wssUrl;
+    function copyIP() {
+      navigator.clipboard.writeText(wssUrl);
+      alert("Copied: " + wssUrl);
+    }
+
+    const c = document.getElementById("game"), ctx = c.getContext("2d");
+    let mode = "dodge", keys = {}, over = false, score = 0;
+    let player, rocks, snake, dir, food, ufo, pipes, frame = 0;
+
+    function setGame(m) {
+      mode = m;
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById("btn-" + m).classList.add("active");
+      const hints = {
+        dodge: "Move: <b>A / D</b> or <b>Arrows</b> • Restart: <b>Space</b>",
+        snake: "Steer: <b>WASD</b> or <b>Arrows</b> • Restart: <b>Space</b>",
+        flappy: "Fly: <b>Space</b> or <b>Click / Tap</b> • Restart: <b>Space</b>"
+      };
+      document.getElementById("hint").innerHTML = hints[m];
+      reset();
+    }
+
+    function reset() {
+      over = false; score = 0; frame = 0;
+      player = { x: 165, y: 240, w: 30, h: 20 };
+      rocks = [];
+      snake = [{ x: 9, y: 7 }, { x: 8, y: 7 }];
+      dir = { x: 1, y: 0 };
+      food = { x: 14, y: 7 };
+      ufo = { y: 130, v: 0 };
+      pipes = [];
+    }
+    reset();
+
+    window.addEventListener("keydown", e => {
+      const k = e.key.toLowerCase();
+      keys[k] = true;
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (over) reset();
+        else if (mode === "flappy") ufo.v = -5.2;
+      }
+      if (mode === "snake" && !over) {
+        if ((k === "w" || k === "arrowup") && dir.y === 0) dir = { x: 0, y: -1 };
+        if ((k === "s" || k === "arrowdown") && dir.y === 0) dir = { x: 0, y: 1 };
+        if ((k === "a" || k === "arrowleft") && dir.x === 0) dir = { x: -1, y: 0 };
+        if ((k === "d" || k === "arrowright") && dir.x === 0) dir = { x: 1, y: 0 };
+      }
+    });
+    window.addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+    c.addEventListener("pointerdown", () => {
+      if (over) reset();
+      else if (mode === "flappy") ufo.v = -5.2;
+    });
+
+    function loop() {
+      ctx.clearRect(0, 0, c.width, c.height);
+      frame++;
+
+      if (mode === "dodge") {
+        if (!over) {
+          if ((keys["a"] || keys["arrowleft"]) && player.x > 0) player.x -= 5;
+          if ((keys["d"] || keys["arrowright"]) && player.x < c.width - player.w) player.x += 5;
+          if (Math.random() < 0.05) rocks.push({ x: Math.random() * 340, y: -20, r: 10 + Math.random() * 10, s: 2.5 + Math.random() * 2.5 });
+          rocks.forEach(rk => {
+            rk.y += rk.s;
+            if (rk.x + rk.r > player.x && rk.x - rk.r < player.x + player.w && rk.y + rk.r > player.y && rk.y - rk.r < player.y + player.h) over = true;
+          });
+          rocks = rocks.filter(rk => rk.y > c.height + 20 ? (score++, false) : true);
+        }
+        ctx.fillStyle = "#38bdf8"; ctx.fillRect(player.x, player.y, player.w, player.h);
+        ctx.fillStyle = "#f97316";
+        rocks.forEach(rk => { ctx.beginPath(); ctx.arc(rk.x, rk.y, rk.r, 0, Math.PI * 2); ctx.fill(); });
+      }
+
+      if (mode === "snake") {
+        if (!over && frame % 7 === 0) {
+          const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+          if (head.x < 0 || head.x >= 18 || head.y < 0 || head.y >= 14 || snake.some(s => s.x === head.x && s.y === head.y)) {
+            over = true;
+          } else {
+            snake.unshift(head);
+            if (head.x === food.x && head.y === food.y) {
+              score++;
+              food = { x: Math.floor(Math.random() * 18), y: Math.floor(Math.random() * 14) };
+            } else snake.pop();
+          }
+        }
+        ctx.fillStyle = "#f43f5e"; ctx.fillRect(food.x * 20 + 2, food.y * 20 + 2, 16, 16);
+        ctx.fillStyle = "#4ade80"; snake.forEach(s => ctx.fillRect(s.x * 20 + 1, s.y * 20 + 1, 18, 18));
+      }
+
+      if (mode === "flappy") {
+        if (!over) {
+          ufo.v += 0.28; ufo.y += ufo.v;
+          if (ufo.y < 0 || ufo.y > c.height - 20) over = true;
+          if (frame % 95 === 0) pipes.push({ x: c.width, gap: 60 + Math.random() * 110, passed: false });
+          pipes.forEach(p => {
+            p.x -= 2.4;
+            if (!p.passed && p.x < 60) { p.passed = true; score++; }
+            if (60 + 24 > p.x && 60 < p.x + 36 && (ufo.y < p.gap || ufo.y + 18 > p.gap + 95)) over = true;
+          });
+          pipes = pipes.filter(p => p.x > -40);
+        }
+        ctx.fillStyle = "#22c55e";
+        pipes.forEach(p => {
+          ctx.fillRect(p.x, 0, 36, p.gap);
+          ctx.fillRect(p.x, p.gap + 95, 36, c.height);
+        });
+        ctx.fillStyle = "#eab308"; ctx.fillRect(60, ufo.y, 24, 18);
+      }
+
+      ctx.fillStyle = "#fff"; ctx.font = "16px sans-serif";
+      ctx.fillText("Score: " + score, 10, 22);
+
+      if (over) {
+        ctx.fillStyle = "rgba(0,0,0,0.65)"; ctx.fillRect(0, 0, c.width, c.height);
+        ctx.fillStyle = "#f87171"; ctx.font = "bold 24px sans-serif"; ctx.fillText("GAME OVER", 108, 125);
+        ctx.fillStyle = "#fff"; ctx.font = "15px sans-serif"; ctx.fillText("Press SPACE or Tap to restart", 82, 155);
+      }
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>
