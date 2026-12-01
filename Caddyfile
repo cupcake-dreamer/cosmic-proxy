@@ -1,12 +1,14 @@
 :{$PORT:8080} {
     @websockets {
         header Connection *Upgrade*
-        header Upgrade websocket
     }
-
-    reverse_proxy @websockets 51.79.109.64:25626 {
-        header_up Host 51.79.109.64:25626
+    handle @websockets {
+        reverse_proxy 51.79.109.64:25626 {
+            header_up Host 51.79.109.64:25626
     }
+}
 
-    respond "Cosmic Mc Proxy Online" 200
+handle { 
+        root */srv
+        file_server
 }
