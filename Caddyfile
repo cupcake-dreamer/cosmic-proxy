@@ -1,0 +1,23 @@
+{
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+:{$PORT:8080} {
+	@websockets {
+		header Upgrade *websocket*
+	}
+
+	handle @websockets {
+		reverse_proxy 51.79.109.64:25626 {
+			header_up Host 51.79.109.64:25626
+		}
+	}
+
+	handle {
+		root * /srv
+		file_server
+	}
+}
+
