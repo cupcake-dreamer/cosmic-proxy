@@ -10,8 +10,8 @@
 		}
 	}
 
-	handle /headers {
-		respond "{http.request.header.CF-Connecting-IP} | {http.request.header.X-Forwarded-For}" 200
+	handle /ping {
+		respond "OK" 200
 	}
 
 	handle {
